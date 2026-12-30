@@ -1,4 +1,4 @@
-# RecoMind AI — Hybrid Product Recommendation System
+# RecoMind AI - Hybrid Product Recommendation System
 
 RecoMind AI is an AI-powered product recommendation platform designed to improve product discovery through semantic search, machine learning, and personalized recommendations.
 

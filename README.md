@@ -1,4 +1,4 @@
-# Amazon-Product-Recommendation
+# Amazon-Product-Recommendation (Simpler Version)
 
 This project is a simple Product Recommendation System using Python, Pandas, scikit-learn, and Streamlit.
 It suggests similar products based on user input using TF-IDF Vectorization and Cosine Similarity.

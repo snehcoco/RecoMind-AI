@@ -1,6 +1,6 @@
 # Dataset
 amazon_products.csv
-
+amazon_products_cleaned.csv
 # Python
 __pycache__/
 *.py[cod]

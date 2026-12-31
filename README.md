@@ -27,6 +27,22 @@ Users can explore popular products, view product details, and discover similar p
 | Authentication | JWT, bcrypt |
 | Exchange Rates | Frankfurter API |
 
+## Recommendation Algorithms
+
+### Semantic search and content similarity
+
+The importer builds embedding text from each product’s cleaned title and grouped category, then encodes it with `all-MiniLM-L6-v2`. Search queries are embedded with the same model and matched against product embeddings using MongoDB Atlas Vector Search.
+
+### Popularity and hybrid ranking
+
+The importer calculates `popularity_score` from normalized review count (`reviews_log`), rating (`stars`), and recent purchases (`boughtInLastMonth`), weighted 0.5, 0.3, and 0.2 respectively. Hybrid recommendations combine the vector-search content score and this popularity score:
+
+```text
+Hybrid Score = alpha * Content Score + (1 - alpha) * Popularity Score
+```
+
+The default `alpha` is `0.7`. This is not collaborative filtering: product clicks, purchases by individual users, and user preferences are not currently used to rank results. Accounts provide authentication only.
+
 ## How It Works
 
 1. Product information is processed and converted into vector embeddings using Sentence Transformers.

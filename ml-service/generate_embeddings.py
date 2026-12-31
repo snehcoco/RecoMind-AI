@@ -47,7 +47,9 @@ def prepare_records(df):
     df["embedding"] = embeddings.tolist()
 
     fields = [
-        "asin", "title_clean", "category_grouped", "stars", "price",
+        "asin", "title_original", "title_display", "title_clean",
+        "imgUrl", "productURL",
+        "category_grouped", "stars", "price",
         "reviews", "reviews_log", "boughtInLastMonth", "popularity_score", "embedding"
     ]
     return df[fields].to_dict("records")

@@ -4,7 +4,11 @@ from embeddings.embedder import generate_embedding
 PROJECTION_FIELDS = {
     "_id": 0,
     "asin": 1,
+    "title_original": 1,
+    "title_display": 1,
     "title_clean": 1,
+    "imgUrl": 1,
+    "productURL": 1,
     "category_grouped": 1,
     "stars": 1,
     "price": 1,

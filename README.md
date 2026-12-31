@@ -13,6 +13,27 @@ Users can explore popular products, view product details, and discover similar p
 - **User Authentication:** Register, log in, and manage user sessions.
 - **Price Conversion:** Display product prices in INR using live USD to INR exchange rates.
 
+## Recommendation Approach
+
+RecoMind AI uses the following techniques:
+
+- **Semantic Search:** Uses Sentence Transformer embeddings to understand natural language queries.
+- **Content-Based Filtering:** Finds similar products using vector similarity.
+- **Popularity-Based Ranking:** Considers review count (50%), product rating (30%), and recent purchases (20%).
+- **Hybrid Recommendations:** Combines content similarity and popularity to rank products.
+
+**Hybrid Ranking Formula:**
+
+```text
+Hybrid Score = α × Content Score + (1 - α) × Popularity Score
+```
+
+Where:
+- `α = 0.7` (70% weight for content similarity).
+- `1 - α = 0.3` (30% weight for popularity).
+
+The system uses product catalog data and aggregate popularity rather than individual user browsing history or purchase behaviour for personalized recommendations.
+
 ## Tech Stack
 
 | Component | Technologies |
@@ -124,27 +145,6 @@ Open the application at:
 `http://localhost:5173`
 
 Make sure all three services are running.
-
-## Recommendation Approach
-
-RecoMind AI uses the following techniques:
-
-- **Semantic Search:** Uses Sentence Transformer embeddings to understand natural language queries.
-- **Content-Based Filtering:** Finds similar products using vector similarity.
-- **Popularity-Based Ranking:** Considers review count (50%), product rating (30%), and recent purchases (20%).
-- **Hybrid Recommendations:** Combines content similarity and popularity to rank products.
-
-**Hybrid Ranking Formula:**
-
-```text
-Hybrid Score = α × Content Score + (1 - α) × Popularity Score
-```
-
-Where:
-- `α = 0.7` (70% weight for content similarity).
-- `1 - α = 0.3` (30% weight for popularity).
-
-The system uses product catalog data and aggregate popularity rather than individual user browsing history or purchase behaviour for personalized recommendations.
 
 ## Current Limitations
 

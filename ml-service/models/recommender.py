@@ -19,6 +19,7 @@ def get_product_by_asin(asin):
 
 def vector_search_by_embedding(query_embedding, top_k=10, num_candidates=200, exclude_asin=None):
     collection = get_collection()
+    result_limit = top_k + 1 if exclude_asin else top_k
 
     pipeline = [
         {
@@ -26,8 +27,8 @@ def vector_search_by_embedding(query_embedding, top_k=10, num_candidates=200, ex
                 "index": VECTOR_INDEX_NAME,
                 "path": "embedding",
                 "queryVector": query_embedding,
-                "numCandidates": num_candidates,
-                "limit": top_k + 1 if exclude_asin else top_k
+                "numCandidates": max(num_candidates, result_limit),
+                "limit": result_limit
             }
         },
         {

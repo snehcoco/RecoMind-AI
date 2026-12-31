@@ -9,8 +9,6 @@ import {
 } from "./api/client";
 import "./App.css";
 
-const categories = ["All", "Electronics", "Books", "Home", "Beauty", "Sports"];
-
 function formatPrice(value) {
   if (value === null || value === undefined || Number.isNaN(Number(value))) {
     return "Price unavailable";
@@ -21,17 +19,19 @@ function formatPrice(value) {
   }).format(Number(value));
 }
 
-function ProductCard({ product, onSelect }) {
+function ProductCard({ product, onSelect, index }) {
   const title = product.title_clean || "Untitled product";
 
   return (
     <article className="product-card">
       <button className="product-card-body" type="button" onClick={() => onSelect(product)}>
-        <div className="product-mark" aria-hidden="true">
+        <div className={`product-art product-art-${index % 4}`} aria-hidden="true">
           {title.charAt(0).toUpperCase()}
         </div>
         <div className="product-content">
-          <span className="product-category">{product.category_grouped || "General"}</span>
+          <span className="product-category">
+            {product.content_score != null ? "AI MATCH" : "POPULAR PICK"}
+          </span>
           <h3>{title}</h3>
           <div className="product-meta">
             <strong>{formatPrice(product.price)}</strong>
@@ -49,8 +49,8 @@ function ProductCard({ product, onSelect }) {
 
 function App() {
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("All");
   const [products, setProducts] = useState([]);
+  const [sortMode, setSortMode] = useState("popular");
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [recommendations, setRecommendations] = useState([]);
   const [user, setUser] = useState(null);
@@ -71,7 +71,7 @@ function App() {
         });
     }
 
-    getPopularProducts(category === "All" ? null : category, 12)
+    getPopularProducts(null, 12)
       .then((data) => setProducts(data.results || []))
       .catch((error) => setMessage(error.response?.data?.error || "Could not load products"))
       .finally(() => setLoading(false));
@@ -92,20 +92,6 @@ function App() {
       if (!data.results?.length) setMessage("No products matched your search.");
     } catch (error) {
       setMessage(error.response?.data?.detail || error.response?.data?.error || "Search failed.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function changeCategory(nextCategory) {
-    setCategory(nextCategory);
-    setLoading(true);
-    setMessage("");
-    try {
-      const data = await getPopularProducts(nextCategory === "All" ? null : nextCategory, 12);
-      setProducts(data.results || []);
-    } catch (error) {
-      setMessage(error.response?.data?.error || "Could not load this category.");
     } finally {
       setLoading(false);
     }
@@ -148,6 +134,17 @@ function App() {
     setUser(null);
   }
 
+  const ratedProducts = products.filter((product) => Number(product.stars) > 0);
+  const averageRating = ratedProducts.length
+    ? (
+      ratedProducts.reduce((total, product) => total + Number(product.stars), 0) /
+      ratedProducts.length
+    ).toFixed(1)
+    : "--";
+  const visibleProducts = sortMode === "rated"
+    ? [...products].sort((first, second) => Number(second.stars || 0) - Number(first.stars || 0))
+    : products;
+
   return (
     <div className="app-shell">
       <header className="topbar">
@@ -155,6 +152,11 @@ function App() {
           <span className="brand-mark">R</span>
           <span>RecoMind <strong>AI</strong></span>
         </button>
+
+        <nav className="top-nav" aria-label="Page navigation">
+          <a className="active" href="#overview">Overview</a>
+          <a href="#discover">Discover</a>
+        </nav>
 
         <form className="search-form" onSubmit={handleSearch}>
           <span aria-hidden="true">⌕</span>
@@ -178,52 +180,77 @@ function App() {
       </header>
 
       <main>
-        <section className="hero">
-          <div>
-            <span className="eyebrow">AI-POWERED DISCOVERY</span>
-            <h1>Find what fits.<br /><em>Beyond keywords.</em></h1>
-            <p>Search naturally, compare products, and discover relevant alternatives powered by semantic recommendations.</p>
-          </div>
-          <div className="hero-orbit" aria-hidden="true">
-            <div className="orbit orbit-one" />
-            <div className="orbit orbit-two" />
-            <div className="orbit-core">AI</div>
-          </div>
-        </section>
+        <div className="dashboard">
+          <section className="dashboard-welcome" id="overview">
+            <div className="welcome-copy">
+              <span className="eyebrow">YOUR PERSONAL DISCOVERY SPACE</span>
+              <h1>{user ? `Welcome back, ${user.name.split(" ")[0]}.` : "Discover a little smarter."}</h1>
+              <p>Thoughtful recommendations start with what you love. Search naturally and let RecoMind find your next favorite.</p>
+              <button
+                className="welcome-action"
+                type="button"
+                onClick={() => document.getElementById("discover")?.scrollIntoView({ behavior: "smooth" })}
+              >
+                Explore today’s picks <span aria-hidden="true">→</span>
+              </button>
+            </div>
+            <div className="welcome-art" aria-hidden="true">
+              <div className="art-ring art-ring-one" />
+              <div className="art-ring art-ring-two" />
+              <div className="art-sparkle sparkle-one">✦</div>
+              <div className="art-sparkle sparkle-two">✧</div>
+              <div className="art-orb"><span>R</span></div>
+              <div className="art-note"><span>MADE FOR YOU</span><strong>Find your next favorite.</strong></div>
+            </div>
+          </section>
 
-        <nav className="category-strip" aria-label="Product categories">
-          {categories.map((item) => (
-            <button
-              key={item}
-              className={category === item ? "active" : ""}
-              type="button"
-              onClick={() => changeCategory(item)}
-            >
-              {item}
-            </button>
-          ))}
-        </nav>
+          <section className="insight-grid" aria-label="Discovery overview">
+            <article className="insight-card">
+              <span className="insight-icon icon-violet" aria-hidden="true">✦</span>
+              <div><span className="insight-label">PICKS IN VIEW</span><strong>{loading ? "—" : products.length}</strong><small>Curated for discovery</small></div>
+            </article>
+            <article className="insight-card">
+              <span className="insight-icon icon-peach" aria-hidden="true">★</span>
+              <div><span className="insight-label">AVERAGE RATING</span><strong>{loading ? "—" : averageRating}<small className="out-of"> / 5</small></strong><small>Across rated picks</small></div>
+            </article>
+            <article className="insight-card insight-ai">
+              <span className="insight-icon icon-mint" aria-hidden="true">◎</span>
+              <div><span className="insight-label">DISCOVERY ENGINE</span><strong>Semantic AI</strong><small>Understands what you mean</small></div>
+            </article>
+          </section>
 
         {message && <div className="status-message" role="status">{message}</div>}
 
-        <section className="product-section">
+        <section className="product-section" id="discover">
           <div className="section-heading">
             <div>
-              <span>DISCOVER</span>
-              <h2>{query.trim() ? `Results for "${query.trim()}"` : "Popular picks"}</h2>
+              <span>{query.trim() ? "YOUR SEARCH" : "HANDPICKED FOR DISCOVERY"}</span>
+              <h2>{query.trim() ? `Results for “${query.trim()}”` : "Explore popular picks"}</h2>
             </div>
-            <span className="result-count">{products.length} products</span>
+            <div className="discovery-controls">
+              <span className="result-count">{products.length} picks</span>
+              <div className="sort-toggle" aria-label="Sort products">
+                <button className={sortMode === "popular" ? "active" : ""} type="button" onClick={() => setSortMode("popular")}>Popular</button>
+                <button className={sortMode === "rated" ? "active" : ""} type="button" onClick={() => setSortMode("rated")}>Top rated</button>
+              </div>
+            </div>
           </div>
 
           {loading ? (
             <div className="loading-grid">
               {[1, 2, 3, 4].map((item) => <div className="skeleton" key={item} />)}
             </div>
-          ) : (
+          ) : visibleProducts.length ? (
             <div className="product-grid">
-              {products.map((product) => (
-                <ProductCard key={product.asin} product={product} onSelect={selectProduct} />
+              {visibleProducts.map((product, index) => (
+                <ProductCard key={product.asin} product={product} onSelect={selectProduct} index={index} />
               ))}
+            </div>
+          ) : (
+            <div className="empty-state">
+              <span aria-hidden="true">⌕</span>
+              <strong>No picks to show yet</strong>
+              <p>Try another search and we’ll look across the catalog.</p>
             </div>
           )}
         </section>
@@ -232,7 +259,7 @@ function App() {
           <section className="recommendations">
             <div className="section-heading">
               <div>
-                <span>SIMILAR TO</span>
+                <span>MORE LIKE THIS</span>
                 <h2>{selectedProduct.title_clean}</h2>
               </div>
               <button type="button" onClick={() => setSelectedProduct(null)}>Close</button>
@@ -243,13 +270,14 @@ function App() {
               </div>
             ) : (
               <div className="product-grid">
-                {recommendations.map((product) => (
-                  <ProductCard key={product.asin} product={product} onSelect={selectProduct} />
+                {recommendations.map((product, index) => (
+                  <ProductCard key={product.asin} product={product} onSelect={selectProduct} index={index} />
                 ))}
               </div>
             )}
           </section>
         )}
+        </div>
       </main>
 
       {authOpen && (

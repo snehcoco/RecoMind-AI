@@ -1,212 +1,161 @@
 # RecoMind AI
 
-RecoMind AI is a product-discovery web app. Search the Amazon product catalog with natural language, browse popular products, and open a product to see its image, price, listing link, and similar recommendations.
+RecoMind AI is an AI-based product discovery and recommendation platform that helps users find products from an Amazon product catalog using natural language search.
 
-The current app uses React, an Express API, a Python FastAPI recommendation service, and MongoDB Atlas Vector Search. Product prices are converted from USD to INR using the latest rate returned by Frankfurter.
+Users can explore popular products, view product details, and discover similar products through semantic search and recommendation techniques.
 
 ## Features
 
-- **Semantic search:** Find products from a natural-language query using Sentence Transformer embeddings.
-- **Product discovery:** Browse popular products, sort by rating, and view product images, ratings, and prices.
-- **Product details:** Open a product in the app to see its image, details, Amazon listing link, and similar products.
-- **Similar products:** Retrieve related products using MongoDB Atlas Vector Search.
-- **Hybrid ranking:** Rank similar products using content similarity and a catalog popularity score.
-- **Accounts:** Register, sign in, and sign out using JWT-based authentication.
-- **INR prices:** Convert stored USD prices using the latest USD/INR rate from Frankfurter. The rate date is shown in the app.
-- **Price handling:** Zero or invalid prices display as “Price unavailable” rather than ₹0.
+- **Semantic Search:** Find products using natural language queries.
+- **Product Discovery:** Browse popular products and explore product ratings, images, and prices.
+- **Similar Product Recommendations:** Discover products related to a selected product.
+- **Hybrid Recommendations:** Combine content similarity and product popularity for better recommendations.
+- **User Authentication:** Register, log in, and manage user sessions.
+- **Price Conversion:** Display product prices in INR using live USD to INR exchange rates.
+
+## Recommendation Approach
+
+RecoMind AI uses the following techniques:
+
+- **Semantic Search:** Uses Sentence Transformer embeddings to understand natural language queries.
+- **Content-Based Filtering:** Finds similar products using vector similarity.
+- **Popularity-Based Ranking:** Considers review count (50%), product rating (30%), and recent purchases (20%).
+- **Hybrid Recommendations:** Combines content similarity and popularity to rank products.
+
+**Hybrid Ranking Formula:**
+
+```text
+Hybrid Score = α × Content Score + (1 - α) × Popularity Score
+```
+
+Where:
+- `α = 0.7` (70% weight for content similarity).
+- `1 - α = 0.3` (30% weight for popularity).
+
+The system uses product catalog data and aggregate popularity rather than individual user browsing history or purchase behaviour for personalized recommendations.
 
 ## Tech Stack
 
 | Component | Technologies |
 |---|---|
-| Frontend | React 18, Vite, JavaScript, CSS |
-| API backend | Node.js, Express, Axios |
-| ML service | Python, FastAPI, Sentence Transformers |
-| Embedding model | `all-MiniLM-L6-v2` |
-| Data store and vector search | MongoDB Atlas |
+| Frontend | React, Vite, JavaScript, CSS |
+| Backend | Node.js, Express.js |
+| ML Service | Python, FastAPI |
+| Embeddings | Sentence Transformers |
+| Embedding Model | all-MiniLM-L6-v2 |
+| Database | MongoDB Atlas |
+| Vector Search | MongoDB Atlas Vector Search |
 | Authentication | JWT, bcrypt |
-| Exchange rates | Frankfurter API |
+| Exchange Rates | Frankfurter API |
 
-## System Architecture
+## How It Works
 
-```text
-React + Vite (5173)
-       |
-       v
-Express API (5000) ---------> MongoDB (users)
-       |
-       v
-FastAPI ML service (8000)
-       |
-       v
-MongoDB Atlas (products + embeddings + Vector Search)
-```
-
-The React app calls Express for search, popular products, recommendations, and authentication. Express proxies product requests to FastAPI and stores user accounts in MongoDB. The ML service reads product records and embeddings from MongoDB Atlas.
-
-## Recommendation Algorithms
-
-### Semantic search and content similarity
-
-The importer builds embedding text from each product’s cleaned title and grouped category, then encodes it with `all-MiniLM-L6-v2`. Search queries are embedded with the same model and matched against product embeddings using MongoDB Atlas Vector Search.
-
-### Popularity and hybrid ranking
-
-The importer calculates `popularity_score` from normalized review count (`reviews_log`), rating (`stars`), and recent purchases (`boughtInLastMonth`), weighted 0.5, 0.3, and 0.2 respectively. Hybrid recommendations combine the vector-search content score and this popularity score:
-
-```text
-Hybrid Score = alpha * Content Score + (1 - alpha) * Popularity Score
-```
-
-The default `alpha` is `0.7`. This is not collaborative filtering: product clicks, purchases by individual users, and user preferences are not currently used to rank results. Accounts provide authentication only.
-
-## Dataset
-
-The importer reads the prepared CSV at `ml-service/data/amazon_products_cleaned.csv`. It expects these fields:
-
-| Field | Used for |
-|---|---|
-| `asin` | Product identifier |
-| `title_original`, `title_display`, `title_clean` | Product details, display, and embedding text |
-| `imgUrl`, `productURL` | Product image and listing link |
-| `category_grouped` | Embedding text and category filtering |
-| `stars`, `reviews`, `reviews_log`, `boughtInLastMonth` | Product metadata and popularity score |
-| `price` | Price shown in the app; stored as USD |
-
-The raw and cleaned datasets are local files and are excluded from Git. The repository includes utility functions in `ml-service/preprocessing/clean.py`, but does not provide a one-command raw-to-cleaned-data pipeline. Prepare the cleaned CSV at the path above before running the importer. `generate_embeddings.py` uses a deterministic sample of up to 20,000 rows by default, generates embeddings, upserts products into MongoDB, and requests creation of the vector index.
-
-The running app reads products from MongoDB; it does not load a Parquet file. You do not need to upload `amazon_products_embeddings.parquet`.
+1. Product information is processed and converted into vector embeddings using Sentence Transformers.
+2. The embeddings and product details are stored in MongoDB Atlas.
+3. Users enter natural language queries through the React frontend.
+4. The backend communicates with the Python ML service to retrieve relevant products using vector similarity search.
+5. Recommendations are ranked using content similarity and product popularity.
+6. Users can explore product details and discover similar products.
 
 ## Project Structure
 
 ```text
 RecoMind-AI/
-├── client/                         # React + Vite frontend
-├── server/                         # Express API and authentication
-├── ml-service/
-│   ├── data/                       # Local CSV data (not tracked by Git)
-│   ├── embeddings/                 # Sentence Transformer helpers
-│   ├── models/                     # Search and recommendation logic
-│   ├── preprocessing/              # Dataset/embedding text helpers
-│   ├── tests/                      # Python tests
-│   ├── app.py                      # FastAPI routes
-│   └── generate_embeddings.py      # MongoDB ingestion and index setup
-└── v1-basic-recommender/            # Separate original TF-IDF baseline
+├── client/             # React frontend
+├── server/             # Express backend and authentication
+├── ml-service/         # Python ML and recommendation service
+│   ├── data/           # Product dataset
+│   ├── embeddings/     # Embedding generation utilities
+│   ├── models/         # Recommendation algorithms
+│   ├── preprocessing/  # Data preprocessing
+│   ├── tests/          # Python tests
+│   ├── app.py          # FastAPI application
+│   └── generate_embeddings.py
+└── v1-basic-recommender/ # Original TF-IDF recommender
 ```
 
-## Setup
+## Getting Started
 
 ### Prerequisites
 
-- Python 3.10 or later
-- Node.js 18 or later and npm
-- A MongoDB Atlas cluster with Atlas Vector Search support
-- The cleaned product CSV described above
-- Internet access for the embedding model download and live exchange-rate lookup
+- Python 3.10+
+- Node.js 18+
+- MongoDB Atlas account
+- Prepared Amazon product dataset
 
-### 1. Configure the ML service
+### 1. Clone the Repository
 
-From the repository root, create `ml-service/.env`:
-
-```text
-MONGODB_URI=<your MongoDB Atlas connection string>
-DB_NAME=recomind_ai
-COLLECTION_NAME=products
-VECTOR_INDEX_NAME=product_vector_index
-EMBEDDING_MODEL_NAME=all-MiniLM-L6-v2
+```bash
+git clone <repository-url>
+cd RecoMind-AI
 ```
 
-Replace the placeholder with your Atlas URI. Put `amazon_products_cleaned.csv` in `ml-service/data/`.
+### 2. Start the ML Service
 
-Install dependencies and ingest the products:
+Configure the MongoDB connection and other settings in `ml-service/.env`.
 
-```powershell
+Install dependencies:
+
+```bash
 cd ml-service
 python -m venv .venv
+```
+
+Activate the environment and install requirements:
+
+```powershell
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+```
+
+Generate embeddings and upload products to MongoDB:
+
+```bash
 python generate_embeddings.py
 ```
 
-The Atlas Vector Search index must become queryable before search and recommendations will work. The script reports the index status when it waits for readiness.
+Start the service:
 
-Start the ML API in this terminal:
-
-```powershell
-python -m uvicorn app:app --reload --host 127.0.0.1 --port 8000
+```bash
+python -m uvicorn app:app --reload --port 8000
 ```
 
-FastAPI docs: `http://127.0.0.1:8000/docs`.
+### 3. Start the Backend
 
-If the MongoDB product collection already contains the required product fields, embeddings, and vector index, skip the ingestion step.
+Configure `server/.env` with the MongoDB connection, JWT secret, and ML service URL.
 
-### 2. Configure and start Express
-
-Create `server/.env`:
-
-```text
-PORT=5000
-MONGODB_URI=<your MongoDB Atlas connection string>
-JWT_SECRET=<a long random secret>
-ML_SERVICE_URL=http://127.0.0.1:8000
-```
-
-In a second terminal:
-
-```powershell
+```bash
 cd server
-npm ci
+npm install
 npm run dev
 ```
 
-### 3. Start the React frontend
+### 4. Start the Frontend
 
-In a third terminal:
+Open another terminal:
 
-```powershell
+```bash
 cd client
-npm ci
+npm install
 npm run dev
 ```
 
-Open `http://localhost:5173`. The frontend uses `http://localhost:5000` by default. To override it, set `VITE_API_BASE_URL` in `client/.env`.
+Open the application at:
 
-Keep the ML service and Express running while using the frontend. The `.env` files and local dataset files are ignored by Git; never commit credentials.
+`http://localhost:5173`
 
-## API
-
-| Service | Method and path | Purpose |
-|---|---|---|
-| Express | `GET /health` | Express health check |
-| Express | `GET /api/search?q=<query>&top_k=12` | Semantic product search |
-| Express | `GET /api/popular?top_k=12` | Popular products |
-| Express | `GET /api/products/:asin/similar` | Content-similar products |
-| Express | `GET /api/products/:asin/hybrid` | Hybrid recommendations |
-| Express | `POST /api/auth/register` | Register |
-| Express | `POST /api/auth/login` | Sign in |
-| Express | `GET /api/auth/me` | Get the authenticated user |
-| FastAPI | `GET /health`, `/search`, `/popular`, `/recommendations/{asin}` | ML service routes |
-| FastAPI | `GET /recommendations/{asin}/hybrid` | Hybrid recommendations |
-
-## Validation
-
-Build the frontend:
-
-```powershell
-cd client
-npm run build
-```
-
-Run the recommender regression test:
-
-```powershell
-cd ml-service
-python -m unittest discover -s tests -p "test_recommender.py"
-```
+Make sure all three services are running.
 
 ## Current Limitations
 
-- Recommendations use catalog content and aggregate popularity; individual user activity is not used for personalization.
-- Live USD/INR conversion requires access to Frankfurter. If the rate request fails, the app reports the issue and shows stored prices in USD.
-- A product with a missing or non-positive stored price is labeled “Price unavailable”; the app does not invent a replacement price.
-- The original TF-IDF implementation in `v1-basic-recommender/` is a separate baseline and is not part of the current React/API runtime.
+- Recommendations are based on product content and catalog popularity, not personalized user activity.
+- Product prices depend on the availability of stored price information and exchange-rate data.
+- The product dataset must be prepared separately before generating embeddings.
+
+## Future Improvements
+
+- Personalized recommendations based on user interactions.
+- Improved semantic search and ranking.
+- Integration of additional product categories.
+- More advanced recommendation techniques.
+

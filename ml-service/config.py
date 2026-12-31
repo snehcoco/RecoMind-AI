@@ -1,9 +1,8 @@
 import os
+from importlib import import_module
 from typing import Any
 
 from dotenv import load_dotenv
-from pymongo import MongoClient
-from pymongo.collection import Collection
 
 load_dotenv()
 
@@ -13,10 +12,10 @@ COLLECTION_NAME = os.getenv("COLLECTION_NAME", "products")
 VECTOR_INDEX_NAME = os.getenv("VECTOR_INDEX_NAME", "product_vector_index")
 EMBEDDING_MODEL_NAME = os.getenv("EMBEDDING_MODEL_NAME", "all-MiniLM-L6-v2")
 
-_client: MongoClient[Any] | None = None
+_client: Any | None = None
 
 
-def get_client() -> MongoClient[Any]:
+def get_client() -> Any:
     """Create and cache the MongoDB client."""
     global _client
 
@@ -26,7 +25,14 @@ def get_client() -> MongoClient[Any]:
                 "MONGODB_URI is not set. Add it to your .env file."
             )
 
-        _client = MongoClient(
+        try:
+            mongo_client = import_module("pymongo").MongoClient
+        except ImportError as exc:
+            raise RuntimeError(
+                "PyMongo is not installed. Install it with 'pip install pymongo'."
+            ) from exc
+
+        _client = mongo_client(
             MONGODB_URI,
             serverSelectionTimeoutMS=30000,
         )
@@ -34,7 +40,7 @@ def get_client() -> MongoClient[Any]:
     return _client
 
 
-def get_collection() -> Collection:
+def get_collection() -> Any:
     """Return the configured MongoDB products collection."""
     client = get_client()
     database = client[DB_NAME]

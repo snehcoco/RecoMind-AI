@@ -19,15 +19,66 @@ function formatPrice(value) {
   }).format(Number(value));
 }
 
+function compactTitle(title) {
+  const fillerWords = new Set(["and", "for", "in", "of", "on", "the", "to", "with"]);
+  const words = [...new Set(
+    (title || "")
+      .trim()
+      .toLowerCase()
+      .split(/\s+/)
+      .filter((word) => word && !fillerWords.has(word))
+  )];
+
+  if (!words.length) return "Selected product";
+  return `${words.slice(0, 6).join(" ")}${words.length > 6 ? "…" : ""}`;
+}
+
+function getProductTitle(product) {
+  return product.title_display || product.title_original || product.title_clean || "Untitled product";
+}
+
+function getSafeHttpUrl(value) {
+  if (typeof value !== "string" || !value.trim()) return null;
+
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" || url.protocol === "https:" ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+function ProductVisual({ product, index = 0, large = false }) {
+  const [imageFailed, setImageFailed] = useState(false);
+  const title = getProductTitle(product);
+  const imageUrl = getSafeHttpUrl(product.imgUrl);
+
+  return (
+    <div
+      className={`product-art product-art-${index % 4}${large ? " product-art-large" : ""}${imageUrl && !imageFailed ? " has-product-image" : ""}`}
+    >
+      {imageUrl && !imageFailed ? (
+        <img
+          src={imageUrl}
+          alt={large ? title : ""}
+          loading={large ? "eager" : "lazy"}
+          referrerPolicy="no-referrer"
+          onError={() => setImageFailed(true)}
+        />
+      ) : (
+        <span aria-hidden="true">{title.charAt(0).toUpperCase()}</span>
+      )}
+    </div>
+  );
+}
+
 function ProductCard({ product, onSelect, index }) {
-  const title = product.title_clean || "Untitled product";
+  const title = getProductTitle(product);
 
   return (
     <article className="product-card">
       <button className="product-card-body" type="button" onClick={() => onSelect(product)}>
-        <div className={`product-art product-art-${index % 4}`} aria-hidden="true">
-          {title.charAt(0).toUpperCase()}
-        </div>
+        <ProductVisual product={product} index={index} />
         <div className="product-content">
           <span className="product-category">
             {product.content_score != null ? "AI MATCH" : "POPULAR PICK"}
@@ -44,6 +95,75 @@ function ProductCard({ product, onSelect, index }) {
         </div>
       </button>
     </article>
+  );
+}
+
+function ProductDetailsPage({
+  product,
+  recommendations,
+  recommendLoading,
+  message,
+  onBack,
+  onSelect,
+}) {
+  const title = getProductTitle(product);
+  const productUrl = getSafeHttpUrl(product.productURL);
+
+  return (
+    <div className="product-detail-page">
+      <button className="back-to-discovery" type="button" onClick={onBack}>
+        <span aria-hidden="true">←</span> Back to discovery
+      </button>
+
+      <section className="product-detail-card">
+        <ProductVisual key={product.asin} product={product} large />
+        <div className="product-detail-info">
+          <span className="eyebrow">PRODUCT DETAILS</span>
+          <h1 title={title}>{title}</h1>
+          <div className="product-detail-meta">
+            <strong>{formatPrice(product.price)}</strong>
+            {product.stars != null && Number(product.stars) > 0 && (
+              <span className="rating" aria-label={`${product.stars} out of 5 stars`}>
+                ★ {Number(product.stars).toFixed(1)}
+              </span>
+            )}
+          </div>
+          <p className="product-asin">Product ID: {product.asin}</p>
+          {productUrl && (
+            <a className="product-listing-link" href={productUrl} target="_blank" rel="noreferrer">
+              View original listing <span aria-hidden="true">↗</span>
+            </a>
+          )}
+        </div>
+      </section>
+
+      <section className="recommendations detail-recommendations">
+        <div className="section-heading">
+          <div>
+            <span>RECOMMENDED FOR YOU</span>
+            <h2>Similar products</h2>
+            <p className="recommendation-context">Inspired by {compactTitle(title)}</p>
+          </div>
+        </div>
+        {message && <div className="status-message" role="status">{message}</div>}
+        {recommendLoading ? (
+          <div className="loading-grid">
+            {[1, 2, 3, 4].map((item) => <div className="skeleton" key={item} />)}
+          </div>
+        ) : recommendations.length ? (
+          <div className="product-grid">
+            {recommendations.map((item, index) => (
+              <ProductCard key={item.asin} product={item} onSelect={onSelect} index={index} />
+            ))}
+          </div>
+        ) : !message ? (
+          <div className="empty-state">
+            <strong>No similar products found</strong>
+            <p>Try another item from discovery.</p>
+          </div>
+        ) : null}
+      </section>
+    </div>
   );
 }
 
@@ -84,6 +204,8 @@ function App() {
       return;
     }
 
+    setSelectedProduct(null);
+    setRecommendations([]);
     setLoading(true);
     setMessage("");
     try {
@@ -99,6 +221,7 @@ function App() {
 
   async function selectProduct(product) {
     setSelectedProduct(product);
+    setMessage("");
     setRecommendLoading(true);
     setRecommendations([]);
     try {
@@ -134,6 +257,13 @@ function App() {
     setUser(null);
   }
 
+  function returnToDiscovery() {
+    setSelectedProduct(null);
+    setRecommendations([]);
+    setRecommendLoading(false);
+    setMessage("");
+  }
+
   const ratedProducts = products.filter((product) => Number(product.stars) > 0);
   const averageRating = ratedProducts.length
     ? (
@@ -148,14 +278,27 @@ function App() {
   return (
     <div className="app-shell">
       <header className="topbar">
-        <button className="brand" type="button" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>
+        <button className="brand" type="button" onClick={() => {
+          returnToDiscovery();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }}>
           <span className="brand-mark">R</span>
           <span>RecoMind <strong>AI</strong></span>
         </button>
 
         <nav className="top-nav" aria-label="Page navigation">
-          <a className="active" href="#overview">Overview</a>
-          <a href="#discover">Discover</a>
+          <a className="active" href="#overview" onClick={(event) => {
+            if (selectedProduct) {
+              event.preventDefault();
+              returnToDiscovery();
+            }
+          }}>Overview</a>
+          <a href="#discover" onClick={(event) => {
+            if (selectedProduct) {
+              event.preventDefault();
+              returnToDiscovery();
+            }
+          }}>Discover</a>
         </nav>
 
         <form className="search-form" onSubmit={handleSearch}>
@@ -180,6 +323,16 @@ function App() {
       </header>
 
       <main>
+        {selectedProduct ? (
+          <ProductDetailsPage
+            product={selectedProduct}
+            recommendations={recommendations}
+            recommendLoading={recommendLoading}
+            message={message}
+            onBack={returnToDiscovery}
+            onSelect={selectProduct}
+          />
+        ) : (
         <div className="dashboard">
           <section className="dashboard-welcome" id="overview">
             <div className="welcome-copy">
@@ -255,29 +408,8 @@ function App() {
           )}
         </section>
 
-        {selectedProduct && (
-          <section className="recommendations">
-            <div className="section-heading">
-              <div>
-                <span>MORE LIKE THIS</span>
-                <h2>{selectedProduct.title_clean}</h2>
-              </div>
-              <button type="button" onClick={() => setSelectedProduct(null)}>Close</button>
-            </div>
-            {recommendLoading ? (
-              <div className="loading-grid">
-                {[1, 2, 3].map((item) => <div className="skeleton" key={item} />)}
-              </div>
-            ) : (
-              <div className="product-grid">
-                {recommendations.map((product, index) => (
-                  <ProductCard key={product.asin} product={product} onSelect={selectProduct} index={index} />
-                ))}
-              </div>
-            )}
-          </section>
-        )}
         </div>
+        )}
       </main>
 
       {authOpen && (

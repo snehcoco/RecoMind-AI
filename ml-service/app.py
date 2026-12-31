@@ -15,7 +15,11 @@ app = FastAPI(title="RecoMind AI ML Service", version="1.0.0")
 
 class ProductResult(BaseModel):
     asin: str
+    title_original: Optional[str] = None
+    title_display: Optional[str] = None
     title_clean: Optional[str] = None
+    imgUrl: Optional[str] = None
+    productURL: Optional[str] = None
     category_grouped: Optional[str] = None
     stars: Optional[float] = None
     price: Optional[float] = None
@@ -26,7 +30,11 @@ class ProductResult(BaseModel):
 
 class SearchResult(BaseModel):
     asin: str
+    title_original: Optional[str] = None
+    title_display: Optional[str] = None
     title_clean: Optional[str] = None
+    imgUrl: Optional[str] = None
+    productURL: Optional[str] = None
     category_grouped: Optional[str] = None
     stars: Optional[float] = None
     price: Optional[float] = None

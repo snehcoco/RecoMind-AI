@@ -100,9 +100,7 @@ The hybrid recommendation engine combines semantic content similarity with colla
 A weighted ranking approach can be used:
 
 ```text
-Hybrid Score =
-    alpha * Content Score
-    + (1 - alpha) * Collaborative Score
+Hybrid Score = alpha * Content Score + (1 - alpha) * Collaborative Score
 ```
 
 The weighting parameter can be tuned using validation data.

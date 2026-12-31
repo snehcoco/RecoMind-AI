@@ -23,7 +23,8 @@ async function getHybridRecommendations(asin, topK = 10, numCandidates = 50, alp
 
 async function searchProducts(query, topK = 10, numCandidates = 200) {
   const response = await mlClient.get("/search", {
-    params: { q: query, top_k: topK, num_candidates: numCandidates }
+    params: { q: query, top_k: topK, num_candidates: numCandidates },
+    timeout: 60000
   });
   return response.data;
 }

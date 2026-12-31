@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+  getUsdToInrRate,
   getCurrentUser,
   getHybridRecommendations,
   getPopularProducts,
@@ -9,14 +10,32 @@ import {
 } from "./api/client";
 import "./App.css";
 
-function formatPrice(value) {
-  if (value === null || value === undefined || Number.isNaN(Number(value))) {
+function formatPrice(value, usdToInrRate, currencyRateError) {
+  const numericValue = Number(value);
+  if (value === null || value === undefined || !Number.isFinite(numericValue) || numericValue <= 0) {
     return "Price unavailable";
   }
-  return new Intl.NumberFormat("en-US", {
+
+  if (usdToInrRate == null) {
+    if (!currencyRateError) return "Loading INR rate…";
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: "USD",
+    }).format(numericValue);
+  }
+
+  return new Intl.NumberFormat("en-IN", {
     style: "currency",
-    currency: "USD",
-  }).format(Number(value));
+    currency: "INR",
+    maximumFractionDigits: 0,
+  }).format(numericValue * usdToInrRate);
+}
+
+function formatExchangeRate(rate) {
+  return new Intl.NumberFormat("en-IN", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(rate);
 }
 
 function compactTitle(title) {
@@ -72,7 +91,7 @@ function ProductVisual({ product, index = 0, large = false }) {
   );
 }
 
-function ProductCard({ product, onSelect, index }) {
+function ProductCard({ product, onSelect, index, usdToInrRate, currencyRateError }) {
   const title = getProductTitle(product);
 
   return (
@@ -85,7 +104,7 @@ function ProductCard({ product, onSelect, index }) {
           </span>
           <h3>{title}</h3>
           <div className="product-meta">
-            <strong>{formatPrice(product.price)}</strong>
+            <strong>{formatPrice(product.price, usdToInrRate, currencyRateError)}</strong>
             {product.stars != null && (
               <span className="rating" aria-label={`${product.stars} out of 5 stars`}>
                 ★ {Number(product.stars).toFixed(1)}
@@ -103,6 +122,8 @@ function ProductDetailsPage({
   recommendations,
   recommendLoading,
   message,
+  usdToInrRate,
+  currencyRateError,
   onBack,
   onSelect,
 }) {
@@ -121,7 +142,7 @@ function ProductDetailsPage({
           <span className="eyebrow">PRODUCT DETAILS</span>
           <h1 title={title}>{title}</h1>
           <div className="product-detail-meta">
-            <strong>{formatPrice(product.price)}</strong>
+            <strong>{formatPrice(product.price, usdToInrRate, currencyRateError)}</strong>
             {product.stars != null && Number(product.stars) > 0 && (
               <span className="rating" aria-label={`${product.stars} out of 5 stars`}>
                 ★ {Number(product.stars).toFixed(1)}
@@ -153,7 +174,14 @@ function ProductDetailsPage({
         ) : recommendations.length ? (
           <div className="product-grid">
             {recommendations.map((item, index) => (
-              <ProductCard key={item.asin} product={item} onSelect={onSelect} index={index} />
+              <ProductCard
+                key={item.asin}
+                product={item}
+                onSelect={onSelect}
+                index={index}
+                usdToInrRate={usdToInrRate}
+                currencyRateError={currencyRateError}
+              />
             ))}
           </div>
         ) : !message ? (
@@ -173,6 +201,9 @@ function App() {
   const [sortMode, setSortMode] = useState("popular");
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [recommendations, setRecommendations] = useState([]);
+  const [usdToInrRate, setUsdToInrRate] = useState(null);
+  const [exchangeRateDate, setExchangeRateDate] = useState(null);
+  const [currencyRateError, setCurrencyRateError] = useState(false);
   const [user, setUser] = useState(null);
   const [authMode, setAuthMode] = useState("login");
   const [authOpen, setAuthOpen] = useState(false);
@@ -182,6 +213,18 @@ function App() {
   const [message, setMessage] = useState("");
 
   useEffect(() => {
+    const rateController = new AbortController();
+    let isUnmounted = false;
+
+    getUsdToInrRate({ signal: rateController.signal })
+      .then(({ rate, date }) => {
+        setUsdToInrRate(rate);
+        setExchangeRateDate(date);
+      })
+      .catch(() => {
+        if (!isUnmounted) setCurrencyRateError(true);
+      });
+
     const token = localStorage.getItem("token");
     if (token) {
       getCurrentUser()
@@ -195,6 +238,11 @@ function App() {
       .then((data) => setProducts(data.results || []))
       .catch((error) => setMessage(error.response?.data?.error || "Could not load products"))
       .finally(() => setLoading(false));
+
+    return () => {
+      isUnmounted = true;
+      rateController.abort();
+    };
   }, []);
 
   async function handleSearch(event) {
@@ -323,12 +371,21 @@ function App() {
       </header>
 
       <main>
+        <div className={`currency-status${currencyRateError ? " currency-status-error" : ""}`} role="status" aria-live="polite">
+          {usdToInrRate
+            ? `Live exchange rate: $1 = ₹${formatExchangeRate(usdToInrRate)} INR · ${exchangeRateDate}`
+            : currencyRateError
+              ? "Live exchange rate unavailable — prices are shown in USD."
+              : "Loading live USD → INR exchange rate…"}
+        </div>
         {selectedProduct ? (
           <ProductDetailsPage
             product={selectedProduct}
             recommendations={recommendations}
             recommendLoading={recommendLoading}
             message={message}
+            usdToInrRate={usdToInrRate}
+            currencyRateError={currencyRateError}
             onBack={returnToDiscovery}
             onSelect={selectProduct}
           />
@@ -396,7 +453,14 @@ function App() {
           ) : visibleProducts.length ? (
             <div className="product-grid">
               {visibleProducts.map((product, index) => (
-                <ProductCard key={product.asin} product={product} onSelect={selectProduct} index={index} />
+                <ProductCard
+                  key={product.asin}
+                  product={product}
+                  onSelect={selectProduct}
+                  index={index}
+                  usdToInrRate={usdToInrRate}
+                  currencyRateError={currencyRateError}
+                />
               ))}
             </div>
           ) : (

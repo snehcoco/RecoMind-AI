@@ -32,9 +32,25 @@ export async function getCurrentUser() {
 
 export async function searchProducts(query, topK = 10) {
   const response = await apiClient.get("/api/search", {
-    params: { q: query, top_k: topK }
+    params: { q: query, top_k: topK },
+    timeout: 65000
   });
   return response.data;
+}
+
+export async function getUsdToInrRate({ signal } = {}) {
+  const response = await axios.get("https://api.frankfurter.dev/v1/latest", {
+    params: { base: "USD", symbols: "INR" },
+    signal,
+    timeout: 15000
+  });
+  const rate = Number(response.data?.rates?.INR);
+
+  if (!Number.isFinite(rate) || rate <= 0 || !response.data?.date) {
+    throw new Error("The exchange rate response was invalid.");
+  }
+
+  return { rate, date: response.data.date };
 }
 
 export async function getPopularProducts(category, topK = 10) {

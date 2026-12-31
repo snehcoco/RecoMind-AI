@@ -127,21 +127,24 @@ Make sure all three services are running.
 
 ## Recommendation Approach
 
-RecoMind AI uses a combination of:
+RecoMind AI uses the following techniques:
 
-- **Semantic Similarity:** Sentence Transformer embeddings capture the meaning of product descriptions and search queries.
-- **Content-Based Filtering:** Finds products with similar characteristics and descriptions.
-- **Popularity-Based Ranking:** Considers product ratings, review counts, and recent purchase information.
-  The importer calculates `popularity_score` from normalized review count (`reviews_log`), rating (`stars`), and recent purchases (`boughtInLastMonth`), weighted 0.5, 0.3, and 0.2 respectively. Hybrid recommendations combine the vector-search content score and this popularity score:
+- **Semantic Search:** Uses Sentence Transformer embeddings to understand natural language queries.
+- **Content-Based Filtering:** Finds similar products using vector similarity.
+- **Popularity-Based Ranking:** Considers review count (50%), product rating (30%), and recent purchases (20%).
+- **Hybrid Recommendations:** Combines content similarity and popularity to rank products.
+
+**Hybrid Ranking Formula:**
 
 ```text
-Hybrid Score = alpha * Content Score + (1 - alpha) * Popularity Score
+Hybrid Score = α × Content Score + (1 - α) × Popularity Score
 ```
 
-The default `alpha` is `0.7`. This is not collaborative filtering: product clicks, purchases by individual users, and user preferences are not currently used to rank results. Accounts provide authentication only.
-- **Hybrid Ranking:** Combines content similarity and popularity to rank recommendations.
+Where:
+- `α = 0.7` (70% weight for content similarity).
+- `1 - α = 0.3` (30% weight for popularity).
 
-The current recommendation system uses product catalog information and aggregate popularity rather than individual user browsing or purchase history.
+The system uses product catalog data and aggregate popularity rather than individual user browsing history or purchase behaviour for personalized recommendations.
 
 ## Current Limitations
 

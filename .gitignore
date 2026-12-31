@@ -12,7 +12,6 @@ venv/
 .env.*
 
 # Generated ML files
-embeddings/
 *.pkl
 *.joblib
 *.npy
